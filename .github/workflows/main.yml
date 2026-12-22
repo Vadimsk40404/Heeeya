@@ -49,6 +49,7 @@ jobs:
           dotnet add source/BetterCrafting/BetterCrafting.csproj package Newtonsoft.Json --version 13.0.3
           dotnet add source/BetterCrafting/BetterCrafting.csproj package Krafs.Publicizer --version 2.2.1
           
+          # Точечное публицирование только CraftingPage и Multiplayer (чтобы не ломать TextBox)
           python3 -c '
           csproj = "source/BetterCrafting/BetterCrafting.csproj"
           with open(csproj, "r") as f: c = f.read()
@@ -57,8 +58,10 @@ jobs:
               <PublicizerClearIgnoresAccessChecksTo>true</PublicizerClearIgnoresAccessChecksTo>
             </PropertyGroup>
             <ItemGroup>
-              <Publicize Include="StardewValley" />
-              <Publicize Include="Stardew Valley" />
+              <Publicize Include="StardewValley:StardewValley.Menus.CraftingPage" />
+              <Publicize Include="StardewValley:StardewValley.Multiplayer" />
+              <Publicize Include="Stardew Valley:StardewValley.Menus.CraftingPage" />
+              <Publicize Include="Stardew Valley:StardewValley.Multiplayer" />
             </ItemGroup>
           </Project>"""
           c = c.replace("</Project>", pub)
@@ -74,14 +77,13 @@ jobs:
           done
 
           python3 -c '
-          import glob, os
+          import glob, os, re
 
-          # Убираем дубликат класса IgnoresAccessChecksToAttribute из исходников (его генерирует Publicizer)
           ign = "source/BetterCrafting/Integrations/SpaceCore/IgnoresAccessChecksToAttribute.cs"
           if os.path.exists(ign):
               with open(ign, "w") as f: f.write("// Handled by Krafs.Publicizer\n")
 
-          # 1. Заменяем ItemGrabMenu.TransferredItemSprite, MovePosition и модификаторы доступа после Publicizer
+          # 1. BetterCraftingPage.cs: TransferredItemSprite и замена SetPosition на изменение xPositionOnScreen/yPositionOnScreen
           p1 = "source/BetterCrafting/Menus/BetterCraftingPage.cs"
           with open(p1, "r") as f: s = f.read()
           stub = """
@@ -92,21 +94,18 @@ jobs:
           }
           """
           s = s.replace("ItemGrabMenu.TransferredItemSprite", "AndroidTransferredItemSprite")
-          s = s.replace(".SetPosition(", ".MovePosition(")
-          s = s.replace("protected override void cleanupBeforeExit()", "public override void cleanupBeforeExit()")
-          s = s.replace("protected override bool _ShouldAutoSnapPrioritizeAlignedElements()", "public override bool _ShouldAutoSnapPrioritizeAlignedElements()")
-          s = s.replace("protected override void actionOnRegionChange(int oldRegion, int newRegion)", "public override void actionOnRegionChange(int oldRegion, int newRegion)")
+          s = re.sub(r"([a-zA-Z0-9_]+)\.SetPosition\(([^,]+),\s*([^)]+)\);", r"{ \1.xPositionOnScreen = (int)(\2); \1.yPositionOnScreen = (int)(\3); }", s)
           s = s + "\n" + stub
           with open(p1, "w") as f: f.write(s)
 
-          # 2. TemporaryCraftingPage
+          # 2. TemporaryCraftingPage.cs
           p2 = "source/BetterCrafting/Menus/TemporaryCraftingPage.cs"
           with open(p2, "r") as f: s = f.read()
-          s = s.replace("public override void RepositionElements()", "public void RepositionElements()")
-          s = s.replace("protected override List<string> GetRecipesToDisplay()", "protected List<string> GetRecipesToDisplay()")
+          s = s.replace("public override void RepositionElements()", "public new void RepositionElements()")
+          s = s.replace("protected override List<string> GetRecipesToDisplay()", "protected new List<string> GetRecipesToDisplay()")
           with open(p2, "w") as f: f.write(s)
 
-          # 3. TrashGrabMenu: добавляем hoverAmount
+          # 3. TrashGrabMenu.cs
           p3 = "source/BetterCrafting/Menus/TrashGrabMenu.cs"
           if os.path.exists(p3):
               with open(p3, "r") as f: s = f.read()
@@ -114,16 +113,22 @@ jobs:
               s = s[:idx+1] + "\n    public int hoverAmount = 0;\n" + s[idx+1:]
               with open(p3, "w") as f: f.write(s)
 
-          # 4. Заменяем .cooking на false
+          # 4. ModEntry.cs: убираем обращение к отсутствующему trashCan на Android и строку 1504
+          p4 = "source/BetterCrafting/ModEntry.cs"
+          with open(p4, "r") as f: lines = f.readlines()
+          for i, line in enumerate(lines):
+              if ".trashCan" in line:
+                  lines[i] = "// " + line
+              if i == 1503 or "?.Equals(null)" in line:
+                  lines[i] = line.replace("?.Equals(null)", " != null")
+          with open(p4, "w") as f: f.writelines(lines)
+
+          # 5. Заменяем .cooking на false (не трогая слова вроде isCookingOrCrafting)
           for path in glob.glob("source/**/*.cs", recursive=True):
               with open(path, "r") as f: content = f.read()
               orig = content
-              content = content.replace("page.cooking", "false")
-              content = content.replace("menu.cooking", "false")
-              content = content.replace("craftingPage.cooking", "false")
-              content = content.replace("this.cooking", "false")
-              content = content.replace("?.cooking ?? false", " == null ? false : false")
-              content = content.replace("?.cooking", "?.Equals(null)")
+              content = re.sub(r"\b(page|menu|craftingPage|this)\.cooking\b", "false", content)
+              content = content.replace("?.cooking ?? false", " != null && false")
               if content != orig:
                   with open(path, "w") as f: f.write(content)
           '
