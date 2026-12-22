@@ -44,9 +44,10 @@ jobs:
           sed -i 's/<TargetFramework>[^<]*<\/TargetFramework>/<TargetFramework>net9.0<\/TargetFramework>/g' source/BetterCrafting/BetterCrafting.csproj
           sed -i 's/<TargetFramework>[^<]*<\/TargetFramework>/<TargetFramework>net9.0<\/TargetFramework>/g' source/_build/common.targets
           
-          # Добавляем Harmony и Pintail через NuGet
+          # Добавляем Harmony, Pintail и Newtonsoft.Json через NuGet
           dotnet add source/BetterCrafting/BetterCrafting.csproj package Lib.Harmony --version 2.3.3
           dotnet add source/BetterCrafting/BetterCrafting.csproj package Pintail --version 2.5.0
+          dotnet add source/BetterCrafting/BetterCrafting.csproj package Newtonsoft.Json --version 13.0.3
           
           # Символические ссылки для Linux
           find source/Common -depth -mindepth 1 -type d | while read dir; do
