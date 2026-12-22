@@ -70,12 +70,17 @@ jobs:
                 <Private>false</Private>
               </Reference>
             </ItemGroup>
-            <Target Name="GenerateModManifest" />
-            <Target Name="DeployMod" />
           </Project>"""
           c = c.replace("</Project>", pub)
           with open(csproj, "w") as f: f.write(c)
           '
+
+          cat << 'EOF' > source/BetterCrafting/Directory.Build.targets
+          <Project>
+            <Target Name="GenerateModManifest" />
+            <Target Name="DeployMod" />
+          </Project>
+          EOF
 
           find source/Common -depth -mindepth 1 -type d | while read dir; do
             base=$(basename "$dir")
