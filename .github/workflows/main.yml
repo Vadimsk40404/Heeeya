@@ -11,7 +11,9 @@ jobs:
       - name: Checkout my repo
         uses: actions/checkout@v4
 
-      - name: Extract Android DLLs and fetch SMAPI internal libs
+      - name: Extract Android DLLs and fetch SMAPI libs
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           mkdir -p libs_temp
           unzip -q dll.zip -d libs_temp
@@ -19,11 +21,10 @@ jobs:
           FULL_DIR="$GITHUB_WORKSPACE/$DLL_DIR"
           cp "$FULL_DIR/StardewValley.dll" "$FULL_DIR/Stardew Valley.dll"
           
-          # Скачиваем официальный релиз SMAPI для получения 0Harmony.dll, Newtonsoft.Json.dll и SMAPI.Toolkit.dll
-          curl -sL "https://github.com" -o smapi.zip
+          # Скачиваем официальный релиз SMAPI 4.1.10 через встроенный GitHub CLI (без длинных URL)
+          gh release download 4.1.10 --repo Pathoschild/SMAPI --pattern "*for-developers.zip" -O smapi.zip
           unzip -q smapi.zip -d smapi_temp
           mkdir -p "$FULL_DIR/smapi-internal"
-          # Копируем недостающие библиотеки, не перезаписывая ваши Android DLL (-n)
           find smapi_temp -name "*.dll" -exec cp -n {} "$FULL_DIR/" \;
           find smapi_temp -name "*.dll" -exec cp -n {} "$FULL_DIR/smapi-internal/" \;
           
