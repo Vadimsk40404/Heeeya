@@ -167,8 +167,9 @@ jobs:
             -p:EnableModDeploy=false \
             -p:EnableModZip=false
           
+          OUT_DIR=$(dirname $(find source/BetterCrafting/bin/Release -name "BetterCrafting.dll" | head -n 1))
           mkdir -p dist/BetterCrafting
-          cp -r source/BetterCrafting/bin/Release/net9.0/* dist/BetterCrafting/
+          cp -r "$OUT_DIR"/* dist/BetterCrafting/
           cp source/BetterCrafting/manifest.json dist/BetterCrafting/
           cp -r source/BetterCrafting/i18n dist/BetterCrafting/ || true
           cp -r source/BetterCrafting/assets dist/BetterCrafting/ || true
