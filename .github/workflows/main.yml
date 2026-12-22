@@ -11,13 +11,22 @@ jobs:
       - name: Checkout my repo
         uses: actions/checkout@v4
 
-      - name: Extract Android DLLs
+      - name: Extract Android DLLs and fetch SMAPI internal libs
         run: |
           mkdir -p libs_temp
           unzip -q dll.zip -d libs_temp
           DLL_DIR=$(dirname $(find libs_temp -name "StardewValley.dll" | head -n 1))
           FULL_DIR="$GITHUB_WORKSPACE/$DLL_DIR"
           cp "$FULL_DIR/StardewValley.dll" "$FULL_DIR/Stardew Valley.dll"
+          
+          # Скачиваем официальный релиз SMAPI для получения 0Harmony.dll, Newtonsoft.Json.dll и SMAPI.Toolkit.dll
+          curl -sL "https://github.com" -o smapi.zip
+          unzip -q smapi.zip -d smapi_temp
+          mkdir -p "$FULL_DIR/smapi-internal"
+          # Копируем недостающие библиотеки, не перезаписывая ваши Android DLL (-n)
+          find smapi_temp -name "*.dll" -exec cp -n {} "$FULL_DIR/" \;
+          find smapi_temp -name "*.dll" -exec cp -n {} "$FULL_DIR/smapi-internal/" \;
+          
           echo "GAME_LIBS=$FULL_DIR" >> $GITHUB_ENV
 
       - name: Clone BetterCrafting source
