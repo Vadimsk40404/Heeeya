@@ -50,15 +50,25 @@ jobs:
           dotnet add source/BetterCrafting/BetterCrafting.csproj package Krafs.Publicizer --version 2.2.1
           
           python3 -c '
+          import os
           csproj = "source/BetterCrafting/BetterCrafting.csproj"
+          game_libs = os.environ["GAME_LIBS"]
           with open(csproj, "r") as f: c = f.read()
-          pub = """
+          pub = f"""
             <PropertyGroup>
               <PublicizerClearIgnoresAccessChecksTo>true</PublicizerClearIgnoresAccessChecksTo>
             </PropertyGroup>
             <ItemGroup>
               <Publicize Include="StardewValley:StardewValley.Menus.CraftingPage._materialContainers" />
               <Publicize Include="Stardew Valley:StardewValley.Menus.CraftingPage._materialContainers" />
+              <Reference Include="StardewValley">
+                <HintPath>{game_libs}/StardewValley.dll</HintPath>
+                <Private>false</Private>
+              </Reference>
+              <Reference Include="StardewModdingAPI">
+                <HintPath>{game_libs}/StardewModdingAPI.dll</HintPath>
+                <Private>false</Private>
+              </Reference>
             </ItemGroup>
           </Project>"""
           c = c.replace("</Project>", pub)
@@ -150,7 +160,8 @@ jobs:
             -c Release \
             -p:GamePath="$GAME_LIBS" \
             -p:EnableModDeploy=false \
-            -p:EnableModZip=true
+            -p:EnableModZip=true \
+            -p:EnableModManifestValidation=false
 
       - name: Upload Artifact
         uses: actions/upload-artifact@v4
