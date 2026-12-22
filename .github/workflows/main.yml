@@ -50,13 +50,7 @@ jobs:
           dotnet add source/BetterCrafting/BetterCrafting.csproj package Krafs.Publicizer --version 2.2.1
           
           python3 -c '
-          import os, glob, re
-
-          for t in glob.glob(os.path.expanduser("~/.nuget/packages/pathoschild.stardew.modbuildconfig/**/*.targets"), recursive=True):
-              with open(t, "r") as f: tc = f.read()
-              tc = re.sub(r"<GenerateModManifestTask\b[\s\S]*?/>", "", tc)
-              with open(t, "w") as f: f.write(tc)
-
+          import os, glob
           csproj = "source/BetterCrafting/BetterCrafting.csproj"
           game_libs = os.environ["GAME_LIBS"]
           with open(csproj, "r") as f: c = f.read()
@@ -166,7 +160,16 @@ jobs:
 
       - name: Build BetterCrafting
         run: |
+          dotnet restore source/BetterCrafting/BetterCrafting.csproj -p:GamePath="$GAME_LIBS"
+          python3 -c '
+          import os, glob, re
+          for t in glob.glob(os.path.expanduser("~/.nuget/packages/pathoschild.stardew.modbuildconfig/**/*.targets"), recursive=True):
+              with open(t, "r") as f: tc = f.read()
+              tc = re.sub(r"<GenerateModManifestTask\b[\s\S]*?/>", "", tc)
+              with open(t, "w") as f: f.write(tc)
+          '
           dotnet build source/BetterCrafting/BetterCrafting.csproj \
+            --no-restore \
             -c Release \
             -p:GamePath="$GAME_LIBS" \
             -p:EnableModDeploy=false \
