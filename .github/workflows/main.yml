@@ -15,9 +15,11 @@ jobs:
         run: |
           mkdir -p libs_temp
           unzip -q dll.zip -d libs_temp
-          # Находим папку, где лежит StardewValley.dll
           DLL_DIR=$(dirname $(find libs_temp -name "StardewValley.dll" | head -n 1))
-          echo "GAME_LIBS=$GITHUB_WORKSPACE/$DLL_DIR" >> $GITHUB_ENV
+          FULL_DIR="$GITHUB_WORKSPACE/$DLL_DIR"
+          # Создаем пустой файл-маркер для старого ModBuildConfig, если нужно
+          touch "$FULL_DIR/Stardew Valley"
+          echo "GAME_LIBS=$FULL_DIR" >> $GITHUB_ENV
 
       - name: Clone BetterCrafting source
         uses: actions/checkout@v4
@@ -30,8 +32,9 @@ jobs:
         with:
           dotnet-version: '6.0.x'
 
-      - name: Restore dependencies
-        run: dotnet restore source/BetterCrafting/BetterCrafting.csproj
+      - name: Update ModBuildConfig for Android support
+        run: |
+          dotnet add source/BetterCrafting/BetterCrafting.csproj package Pathoschild.Stardew.ModBuildConfig --version 4.4.0
 
       - name: Build BetterCrafting
         run: |
