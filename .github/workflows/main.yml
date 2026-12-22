@@ -49,7 +49,7 @@ jobs:
           dotnet add source/BetterCrafting/BetterCrafting.csproj package Newtonsoft.Json --version 13.0.3
           dotnet add source/BetterCrafting/BetterCrafting.csproj package Krafs.Publicizer --version 2.2.1
           
-          # Точечное публицирование только CraftingPage и Multiplayer (чтобы не ломать TextBox)
+          # Точечное публицирование только поля _materialContainers
           python3 -c '
           csproj = "source/BetterCrafting/BetterCrafting.csproj"
           with open(csproj, "r") as f: c = f.read()
@@ -58,10 +58,8 @@ jobs:
               <PublicizerClearIgnoresAccessChecksTo>true</PublicizerClearIgnoresAccessChecksTo>
             </PropertyGroup>
             <ItemGroup>
-              <Publicize Include="StardewValley:StardewValley.Menus.CraftingPage" />
-              <Publicize Include="StardewValley:StardewValley.Multiplayer" />
-              <Publicize Include="Stardew Valley:StardewValley.Menus.CraftingPage" />
-              <Publicize Include="Stardew Valley:StardewValley.Multiplayer" />
+              <Publicize Include="StardewValley:StardewValley.Menus.CraftingPage._materialContainers" />
+              <Publicize Include="Stardew Valley:StardewValley.Menus.CraftingPage._materialContainers" />
             </ItemGroup>
           </Project>"""
           c = c.replace("</Project>", pub)
@@ -83,9 +81,13 @@ jobs:
           if os.path.exists(ign):
               with open(ign, "w") as f: f.write("// Handled by Krafs.Publicizer\n")
 
-          # 1. BetterCraftingPage.cs: TransferredItemSprite и замена SetPosition на изменение xPositionOnScreen/yPositionOnScreen
+          # 1. BetterCraftingPage.cs: TransferredItemSprite, SetPosition и строки 452/460 (cooking = ...)
           p1 = "source/BetterCrafting/Menus/BetterCraftingPage.cs"
-          with open(p1, "r") as f: s = f.read()
+          with open(p1, "r") as f: lines = f.readlines()
+          for i, line in enumerate(lines):
+              if "this.cooking =" in line or "base.cooking =" in line:
+                  lines[i] = "// " + line
+          s = "".join(lines)
           stub = """
           internal class AndroidTransferredItemSprite {
               public AndroidTransferredItemSprite(StardewValley.Item item, int x, int y) {}
@@ -103,6 +105,7 @@ jobs:
           with open(p2, "r") as f: s = f.read()
           s = s.replace("public override void RepositionElements()", "public new void RepositionElements()")
           s = s.replace("protected override List<string> GetRecipesToDisplay()", "protected new List<string> GetRecipesToDisplay()")
+          s = s.replace(".cooking", " != null && false")
           with open(p2, "w") as f: f.write(s)
 
           # 3. TrashGrabMenu.cs
@@ -113,21 +116,29 @@ jobs:
               s = s[:idx+1] + "\n    public int hoverAmount = 0;\n" + s[idx+1:]
               with open(p3, "w") as f: f.write(s)
 
-          # 4. ModEntry.cs: убираем обращение к отсутствующему trashCan на Android и строку 1504
+          # 4. ModEntry.cs: trashCan и строка 1504
           p4 = "source/BetterCrafting/ModEntry.cs"
           with open(p4, "r") as f: lines = f.readlines()
           for i, line in enumerate(lines):
               if ".trashCan" in line:
                   lines[i] = "// " + line
-              if i == 1503 or "?.Equals(null)" in line:
-                  lines[i] = line.replace("?.Equals(null)", " != null")
+              if i == 1503:
+                  print("LINE 1504:", line)
+                  lines[i] = "// " + line
           with open(p4, "w") as f: f.writelines(lines)
 
-          # 5. Заменяем .cooking на false (не трогая слова вроде isCookingOrCrafting)
+          # 5. InventoryHelper.cs: farmerRoots на Android
+          p5 = "source/Common/InventoryHelper.cs"
+          if os.path.exists(p5):
+              with open(p5, "r") as f: s = f.read()
+              s = re.sub(r"[a-zA-Z0-9_\.]+\.farmerRoots", "new System.Collections.Generic.Dictionary<long, StardewValley.Network.NetRoot<StardewValley.Farmer>>()", s)
+              with open(p5, "w") as f: f.write(s)
+
+          # 6. Оставшиеся обращения к .cooking (включая __instance.cooking)
           for path in glob.glob("source/**/*.cs", recursive=True):
               with open(path, "r") as f: content = f.read()
               orig = content
-              content = re.sub(r"\b(page|menu|craftingPage|this)\.cooking\b", "false", content)
+              content = re.sub(r"\b([a-zA-Z0-9_]+)\.cooking\b", r"(\1 != null && false)", content)
               content = content.replace("?.cooking ?? false", " != null && false")
               if content != orig:
                   with open(path, "w") as f: f.write(content)
