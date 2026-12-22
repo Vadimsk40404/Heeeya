@@ -40,7 +40,7 @@ jobs:
 
       - name: Fix dependencies, Publicizer and Android compatibility
         run: |
-          find source -type f \( -name "*.csproj" -o -name "*.props" -o -name "*.targets" \) -exec sed -i '/Pathoschild\.Stardew\.ModBuildConfig/d' {} +
+          sed -i 's/Pathoschild.Stardew.ModBuildConfig" Version="[^"]*"/Pathoschild.Stardew.ModBuildConfig" Version="4.4.0"/g' source/_build/common.targets
           sed -i 's/<TargetFramework>[^<]*<\/TargetFramework>/<TargetFramework>net9.0<\/TargetFramework>/g' source/BetterCrafting/BetterCrafting.csproj
           sed -i 's/<TargetFramework>[^<]*<\/TargetFramework>/<TargetFramework>net9.0<\/TargetFramework>/g' source/_build/common.targets
           
@@ -50,7 +50,13 @@ jobs:
           dotnet add source/BetterCrafting/BetterCrafting.csproj package Krafs.Publicizer --version 2.2.1
           
           python3 -c '
-          import os, glob
+          import os, glob, re
+
+          for t in glob.glob(os.path.expanduser("~/.nuget/packages/pathoschild.stardew.modbuildconfig/**/*.targets"), recursive=True):
+              with open(t, "r") as f: tc = f.read()
+              tc = re.sub(r"<GenerateModManifestTask\b[\s\S]*?/>", "", tc)
+              with open(t, "w") as f: f.write(tc)
+
           csproj = "source/BetterCrafting/BetterCrafting.csproj"
           game_libs = os.environ["GAME_LIBS"]
           with open(csproj, "r") as f: c = f.read()
@@ -162,7 +168,9 @@ jobs:
         run: |
           dotnet build source/BetterCrafting/BetterCrafting.csproj \
             -c Release \
-            -p:GamePath="$GAME_LIBS"
+            -p:GamePath="$GAME_LIBS" \
+            -p:EnableModDeploy=false \
+            -p:EnableModZip=false
           
           mkdir -p dist/BetterCrafting
           cp -r source/BetterCrafting/bin/Release/net9.0/* dist/BetterCrafting/
