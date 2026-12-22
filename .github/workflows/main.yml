@@ -16,7 +16,9 @@ jobs:
           mkdir -p libs_temp
           unzip -q dll.zip -d libs_temp
           DLL_DIR=$(dirname $(find libs_temp -name "StardewValley.dll" | head -n 1))
-          echo "GAME_LIBS=$GITHUB_WORKSPACE/$DLL_DIR" >> $GITHUB_ENV
+          FULL_DIR="$GITHUB_WORKSPACE/$DLL_DIR"
+          cp "$FULL_DIR/StardewValley.dll" "$FULL_DIR/Stardew Valley.dll"
+          echo "GAME_LIBS=$FULL_DIR" >> $GITHUB_ENV
 
       - name: Clone BetterCrafting source
         uses: actions/checkout@v4
