@@ -70,6 +70,8 @@ jobs:
                 <Private>false</Private>
               </Reference>
             </ItemGroup>
+            <Target Name="GenerateModManifest" />
+            <Target Name="DeployMod" />
           </Project>"""
           c = c.replace("</Project>", pub)
           with open(csproj, "w") as f: f.write(c)
@@ -156,7 +158,6 @@ jobs:
 
       - name: Build BetterCrafting
         run: |
-          find ~/.nuget/packages/pathoschild.stardew.modbuildconfig -name "*.targets" -exec sed -i '/GenerateModManifestTask/d' {} +
           dotnet build source/BetterCrafting/BetterCrafting.csproj \
             -c Release \
             -p:GamePath="$GAME_LIBS" \
