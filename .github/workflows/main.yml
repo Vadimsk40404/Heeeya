@@ -40,45 +40,6 @@ jobs:
 
       - name: Fix dependencies, Publicizer and Android compatibility
         run: |
-          sed -i 's/Pathoschild.Stardew.ModBuildConfig" Version="[^"]*"/Pathoschild.Stardew.ModBuildConfig" Version="4.4.0"/g' source/_build/common.targets
-          sed -i 's/<TargetFramework>[^<]*<\/TargetFramework>/<TargetFramework>net9.0<\/TargetFramework>/g' source/BetterCrafting/BetterCrafting.csproj
-          sed -i 's/<TargetFramework>[^<]*<\/TargetFramework>/<TargetFramework>net9.0<\/TargetFramework>/g' source/_build/common.targets
-          
-          dotnet add source/BetterCrafting/BetterCrafting.csproj package Lib.Harmony --version 2.3.3
-          dotnet add source/BetterCrafting/BetterCrafting.csproj package Pintail --version 2.5.0
-          dotnet add source/BetterCrafting/BetterCrafting.csproj package Newtonsoft.Json --version 13.0.3
-          dotnet add source/BetterCrafting/BetterCrafting.csproj package Krafs.Publicizer --version 2.2.1
-          
-          python3 -c '
-          import os, glob
-          csproj = "source/BetterCrafting/BetterCrafting.csproj"
-          game_libs = os.environ["GAME_LIBS"]
-          with open(csproj, "r") as f: c = f.read()
-          refs = ""
-          skip = {"Stardew Valley", "0Harmony", "Newtonsoft.Json", "Pintail"}
-          for dll in glob.glob(f"{game_libs}/*.dll"):
-              name = os.path.splitext(os.path.basename(dll))[0]
-              if name not in skip and not name.startswith(("System.", "Microsoft.", "mscorlib", "netstandard")):
-                  refs += f"""
-              <Reference Include="{name}">
-                <HintPath>{dll}</HintPath>
-                <Private>false</Private>
-              </Reference>"""
-          pub = f"""
-            <PropertyGroup>
-              <PublicizerClearIgnoresAccessChecksTo>true</PublicizerClearIgnoresAccessChecksTo>
-              <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
-            </PropertyGroup>
-            <ItemGroup>
-              <Publicize Include="StardewValley:StardewValley.Menus.CraftingPage._materialContainers" />
-              <Publicize Include="Stardew Valley:StardewValley.Menus.CraftingPage._materialContainers" />
-              {refs}
-            </ItemGroup>
-          </Project>"""
-          c = c.replace("</Project>", pub)
-          with open(csproj, "w") as f: f.write(c)
-          '
-
           find source/Common -depth -mindepth 1 -type d | while read dir; do
             base=$(basename "$dir")
             lower=$(echo "$base" | tr '[:upper:]' '[:lower:]')
@@ -156,19 +117,57 @@ jobs:
               content = content.replace("?.cooking ?? false", " != null && false")
               if content != orig:
                   with open(path, "w") as f: f.write(content)
+
+          # 7. Чистый .csproj без ModBuildConfig и ModManifestBuilder
+          game_libs = os.environ["GAME_LIBS"]
+          refs = ""
+          skip = {"Stardew Valley", "0Harmony", "Newtonsoft.Json", "Pintail"}
+          for dll in glob.glob(f"{game_libs}/*.dll"):
+              name = os.path.splitext(os.path.basename(dll))[0]
+              if name not in skip and not name.startswith(("System.", "Microsoft.", "mscorlib", "netstandard")):
+                  refs += f"""
+              <Reference Include="{name}">
+                <HintPath>{dll}</HintPath>
+                <Private>false</Private>
+              </Reference>"""
+
+          clean_csproj = f"""<Project Sdk="Microsoft.NET.Sdk">
+            <PropertyGroup>
+              <AssemblyName>BetterCrafting</AssemblyName>
+              <RootNamespace>Leclair.Stardew.BetterCrafting</RootNamespace>
+              <TargetFramework>net9.0</TargetFramework>
+              <LangVersion>latest</LangVersion>
+              <Nullable>enable</Nullable>
+              <ImplicitUsings>enable</ImplicitUsings>
+              <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+              <PublicizerClearIgnoresAccessChecksTo>true</PublicizerClearIgnoresAccessChecksTo>
+              <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
+            </PropertyGroup>
+            <ItemGroup>
+              <Compile Include="source/BetterCrafting/**/*.cs" />
+              <Compile Include="source/Common/**/*.cs" />
+            </ItemGroup>
+            <ItemGroup>
+              <PackageReference Include="Lib.Harmony" Version="2.3.3" />
+              <PackageReference Include="Pintail" Version="2.5.0" />
+              <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
+              <PackageReference Include="Krafs.Publicizer" Version="2.2.1" />
+            </ItemGroup>
+            <ItemGroup>
+              <Publicize Include="StardewValley:StardewValley.Menus.CraftingPage._materialContainers" />
+              <Publicize Include="Stardew Valley:StardewValley.Menus.CraftingPage._materialContainers" />
+              {refs}
+            </ItemGroup>
+          </Project>"""
+          with open("AndroidBuild.csproj", "w") as f: f.write(clean_csproj)
           '
 
       - name: Build BetterCrafting
         run: |
-          dotnet restore source/BetterCrafting/BetterCrafting.csproj -p:GamePath="$GAME_LIBS"
-          grep -ril "GenerateModManifest" ~/.nuget/packages | xargs -r -I {} bash -c 'echo "<Project />" > "{}"'
-          dotnet build source/BetterCrafting/BetterCrafting.csproj \
-            --no-restore \
-            -c Release \
-            -p:GamePath="$GAME_LIBS"
+          dotnet build AndroidBuild.csproj -c Release
           
           mkdir -p dist/BetterCrafting
-          cp -r source/BetterCrafting/bin/Release/net9.0/* dist/BetterCrafting/
+          cp -r bin/Release/net9.0/* dist/BetterCrafting/
           cp source/BetterCrafting/manifest.json dist/BetterCrafting/
           cp -r source/BetterCrafting/i18n dist/BetterCrafting/ || true
           cp -r source/BetterCrafting/assets dist/BetterCrafting/ || true
@@ -179,4 +178,3 @@ jobs:
         with:
           name: BetterCrafting-Android-Build
           path: BetterCrafting-Android.zip
-
