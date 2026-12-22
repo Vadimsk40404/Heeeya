@@ -11,14 +11,19 @@ jobs:
       - name: Checkout my repo
         uses: actions/checkout@v4
 
-      - name: Extract Android DLLs
+      - name: Extract Android DLLs and refs
         run: |
           mkdir -p libs_temp
           unzip -q dll.zip -d libs_temp
+          if [ -f refs.zip ]; then
+            unzip -q -o refs.zip -d libs_temp/refs
+          fi
           DLL_DIR=$(dirname $(find libs_temp -name "StardewValley.dll" | head -n 1))
           FULL_DIR="$GITHUB_WORKSPACE/$DLL_DIR"
           cp "$FULL_DIR/StardewValley.dll" "$FULL_DIR/Stardew Valley.dll"
           mkdir -p "$FULL_DIR/smapi-internal"
+          find libs_temp -name "*.dll" -exec cp -n {} "$FULL_DIR/" \;
+          find libs_temp -name "*.dll" -exec cp -n {} "$FULL_DIR/smapi-internal/" \;
           echo "GAME_LIBS=$FULL_DIR" >> $GITHUB_ENV
 
       - name: Clone BetterCrafting source
@@ -28,20 +33,21 @@ jobs:
           path: source
           submodules: recursive
 
-      - name: Setup .NET 6
+      - name: Setup .NET 9
         uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: '6.0.x'
+          dotnet-version: '9.0.x'
 
-      - name: Fix ModBuildConfig, Harmony and Linux symlinks
+      - name: Fix dependencies, TargetFramework and Android compatibility
         run: |
           sed -i 's/Pathoschild.Stardew.ModBuildConfig" Version="[^"]*"/Pathoschild.Stardew.ModBuildConfig" Version="4.4.0"/g' source/_build/common.targets
-          # Добавляем Harmony через NuGet, чтобы не искать 0Harmony.dll вручную
-          dotnet add source/BetterCrafting/BetterCrafting.csproj package Lib.Harmony --version 2.2.2
-          # Копируем SMAPI.Toolkit.dll и xTile.dll из кэша NuGet пакета ModBuildConfig в папку игры
-          find ~/.nuget/packages/pathoschild.stardew.modbuildconfig -name "*.dll" -exec cp -n {} "$GAME_LIBS/" \;
-          find ~/.nuget/packages/pathoschild.stardew.modbuildconfig -name "*.dll" -exec cp -n {} "$GAME_LIBS/smapi-internal/" \;
+          sed -i 's/<TargetFramework>net6.0<\/TargetFramework>/<TargetFramework>net9.0<\/TargetFramework>/g' source/BetterCrafting/BetterCrafting.csproj
           
+          # Добавляем Harmony и Pintail через NuGet
+          dotnet add source/BetterCrafting/BetterCrafting.csproj package Lib.Harmony --version 2.3.3
+          dotnet add source/BetterCrafting/BetterCrafting.csproj package Nanoray.Pintail --version 2.5.0
+          
+          # Символические ссылки для Linux
           find source/Common -depth -mindepth 1 -type d | while read dir; do
             base=$(basename "$dir")
             lower=$(echo "$base" | tr '[:upper:]' '[:lower:]')
@@ -49,6 +55,20 @@ jobs:
               ln -s "$base" "$(dirname "$dir")/$lower"
             fi
           done
+
+          # Патчим 3 несовместимых места под Android (TransferredItemSprite и override в TemporaryCraftingPage)
+          python3 -c '
+          p1 = "source/BetterCrafting/Menus/BetterCraftingPage.cs"
+          with open(p1, "r") as f: s = f.read()
+          s = s.replace("ItemGrabMenu.TransferredItemSprite", "object")
+          with open(p1, "w") as f: f.write(s)
+
+          p2 = "source/BetterCrafting/Menus/TemporaryCraftingPage.cs"
+          with open(p2, "r") as f: s = f.read()
+          s = s.replace("public override void RepositionElements()", "public new void RepositionElements()")
+          s = s.replace("protected override List<string> GetRecipesToDisplay()", "protected new List<string> GetRecipesToDisplay()")
+          with open(p2, "w") as f: f.write(s)
+          '
 
       - name: Build BetterCrafting
         run: |
