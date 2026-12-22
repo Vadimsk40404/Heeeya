@@ -44,17 +44,18 @@ jobs:
           sed -i 's/<TargetFramework>[^<]*<\/TargetFramework>/<TargetFramework>net9.0<\/TargetFramework>/g' source/BetterCrafting/BetterCrafting.csproj
           sed -i 's/<TargetFramework>[^<]*<\/TargetFramework>/<TargetFramework>net9.0<\/TargetFramework>/g' source/_build/common.targets
           
-          # Добавляем пакеты (включая Krafs.Publicizer для доступа к private/protected полям StardewValley.dll)
           dotnet add source/BetterCrafting/BetterCrafting.csproj package Lib.Harmony --version 2.3.3
           dotnet add source/BetterCrafting/BetterCrafting.csproj package Pintail --version 2.5.0
           dotnet add source/BetterCrafting/BetterCrafting.csproj package Newtonsoft.Json --version 13.0.3
           dotnet add source/BetterCrafting/BetterCrafting.csproj package Krafs.Publicizer --version 2.2.1
           
-          # Настраиваем публицирование StardewValley.dll и Stardew Valley.dll
           python3 -c '
           csproj = "source/BetterCrafting/BetterCrafting.csproj"
           with open(csproj, "r") as f: c = f.read()
           pub = """
+            <PropertyGroup>
+              <PublicizerClearIgnoresAccessChecksTo>true</PublicizerClearIgnoresAccessChecksTo>
+            </PropertyGroup>
             <ItemGroup>
               <Publicize Include="StardewValley" />
               <Publicize Include="Stardew Valley" />
@@ -64,7 +65,6 @@ jobs:
           with open(csproj, "w") as f: f.write(c)
           '
 
-          # Символические ссылки для Linux
           find source/Common -depth -mindepth 1 -type d | while read dir; do
             base=$(basename "$dir")
             lower=$(echo "$base" | tr '[:upper:]' '[:lower:]')
@@ -73,11 +73,15 @@ jobs:
             fi
           done
 
-          # Патчим Android-отличия в коде BetterCrafting
           python3 -c '
           import glob, os
 
-          # 1. Заменяем ItemGrabMenu.TransferredItemSprite на заглушку
+          # Убираем дубликат класса IgnoresAccessChecksToAttribute из исходников (его генерирует Publicizer)
+          ign = "source/BetterCrafting/Integrations/SpaceCore/IgnoresAccessChecksToAttribute.cs"
+          if os.path.exists(ign):
+              with open(ign, "w") as f: f.write("// Handled by Krafs.Publicizer\n")
+
+          # 1. Заменяем ItemGrabMenu.TransferredItemSprite, MovePosition и модификаторы доступа после Publicizer
           p1 = "source/BetterCrafting/Menus/BetterCraftingPage.cs"
           with open(p1, "r") as f: s = f.read()
           stub = """
@@ -89,28 +93,28 @@ jobs:
           """
           s = s.replace("ItemGrabMenu.TransferredItemSprite", "AndroidTransferredItemSprite")
           s = s.replace(".SetPosition(", ".MovePosition(")
+          s = s.replace("protected override void cleanupBeforeExit()", "public override void cleanupBeforeExit()")
+          s = s.replace("protected override bool _ShouldAutoSnapPrioritizeAlignedElements()", "public override bool _ShouldAutoSnapPrioritizeAlignedElements()")
+          s = s.replace("protected override void actionOnRegionChange(int oldRegion, int newRegion)", "public override void actionOnRegionChange(int oldRegion, int newRegion)")
           s = s + "\n" + stub
           with open(p1, "w") as f: f.write(s)
 
-          # 2. TemporaryCraftingPage: убираем override и заменяем cooking
+          # 2. TemporaryCraftingPage
           p2 = "source/BetterCrafting/Menus/TemporaryCraftingPage.cs"
           with open(p2, "r") as f: s = f.read()
           s = s.replace("public override void RepositionElements()", "public void RepositionElements()")
           s = s.replace("protected override List<string> GetRecipesToDisplay()", "protected List<string> GetRecipesToDisplay()")
           with open(p2, "w") as f: f.write(s)
 
-          # 3. TrashGrabMenu: добавляем поле hoverAmount, которого нет в мобильном ItemGrabMenu
+          # 3. TrashGrabMenu: добавляем hoverAmount
           p3 = "source/BetterCrafting/Menus/TrashGrabMenu.cs"
           if os.path.exists(p3):
-              with open(p3, "r") as f: s = f.read()
-              s = s.replace("public class TrashGrabMenu", "public class TrashGrabMenu\n{\n    public int hoverAmount = 0;\n    private void _dummy() {")
-              # Проще вставить поле сразу после открывающей скобки класса
               with open(p3, "r") as f: s = f.read()
               idx = s.find("{", s.find("class TrashGrabMenu"))
               s = s[:idx+1] + "\n    public int hoverAmount = 0;\n" + s[idx+1:]
               with open(p3, "w") as f: f.write(s)
 
-          # 4. Заменяем .cooking на false (на Android кулинария определяется иначе) во всех файлах
+          # 4. Заменяем .cooking на false
           for path in glob.glob("source/**/*.cs", recursive=True):
               with open(path, "r") as f: content = f.read()
               orig = content
