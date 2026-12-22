@@ -32,24 +32,16 @@ jobs:
         with:
           dotnet-version: '6.0.x'
 
-      - name: Fix ModBuildConfig and Linux case-sensitivity
+      - name: Fix ModBuildConfig and Linux symlinks
         run: |
           sed -i 's/Pathoschild.Stardew.ModBuildConfig" Version="[^"]*"/Pathoschild.Stardew.ModBuildConfig" Version="4.4.0"/g' source/_build/common.targets
-          python3 -c '
-          import os, glob
-          csproj = "source/BetterCrafting/BetterCrafting.csproj"
-          with open(csproj, "r") as f:
-              content = f.read()
-          for root, dirs, files in os.walk("source/Common"):
-              for file in files:
-                  full = os.path.join(root, file)
-                  rel = os.path.relpath(full, "source/BetterCrafting").replace("/", "\\")
-                  # Заменяем совпадения без учета регистра на точный путь в Linux
-                  import re
-                  content = re.sub(re.escape(rel), lambda m: rel, content, flags=re.IGNORECASE)
-          with open(csproj, "w") as f:
-              f.write(content)
-          '
+          find source/Common -depth -mindepth 1 -type d | while read dir; do
+            base=$(basename "$dir")
+            lower=$(echo "$base" | tr '[:upper:]' '[:lower:]')
+            if [ "$base" != "$lower" ]; then
+              ln -s "$base" "$(dirname "$dir")/$lower"
+            fi
+          done
 
       - name: Build BetterCrafting
         run: |
