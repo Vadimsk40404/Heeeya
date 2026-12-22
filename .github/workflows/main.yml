@@ -55,9 +55,10 @@ jobs:
           game_libs = os.environ["GAME_LIBS"]
           with open(csproj, "r") as f: c = f.read()
           refs = ""
+          skip = {"Stardew Valley", "0Harmony", "Newtonsoft.Json", "Pintail"}
           for dll in glob.glob(f"{game_libs}/*.dll"):
               name = os.path.splitext(os.path.basename(dll))[0]
-              if name in ["StardewValley", "StardewModdingAPI", "MonoGame.Framework", "xTile", "BmFont", "Lidgren.Network", "SMAPI.Toolkit", "SMAPI.Toolkit.CoreInterfaces"]:
+              if name not in skip and not name.startswith(("System.", "Microsoft.", "mscorlib", "netstandard")):
                   refs += f"""
               <Reference Include="{name}">
                 <HintPath>{dll}</HintPath>
