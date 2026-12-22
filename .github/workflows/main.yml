@@ -160,11 +160,18 @@ jobs:
             -c Release \
             -p:GamePath="$GAME_LIBS" \
             -p:EnableModDeploy=false \
-            -p:EnableModZip=true \
-            -p:EnableModManifestValidation=false
+            -p:EnableModZip=false \
+            -p:EnableModManifest=false
+          
+          mkdir -p dist/BetterCrafting
+          cp -r source/BetterCrafting/bin/Release/net9.0/* dist/BetterCrafting/
+          cp source/BetterCrafting/manifest.json dist/BetterCrafting/
+          cp -r source/BetterCrafting/i18n dist/BetterCrafting/ || true
+          cp -r source/BetterCrafting/assets dist/BetterCrafting/ || true
+          cd dist && zip -r ../BetterCrafting-Android.zip BetterCrafting
 
       - name: Upload Artifact
         uses: actions/upload-artifact@v4
         with:
           name: BetterCrafting-Android-Build
-          path: source/BetterCrafting/bin/Release/**/*.zip
+          path: BetterCrafting-Android.zip
