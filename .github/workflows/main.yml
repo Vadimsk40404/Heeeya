@@ -161,7 +161,7 @@ jobs:
       - name: Build BetterCrafting
         run: |
           dotnet restore source/BetterCrafting/BetterCrafting.csproj -p:GamePath="$GAME_LIBS"
-          find ~/.nuget/packages/pathoschild.stardew.modbuildconfig -type f \( -name "*.targets" -o -name "*.props" \) -exec bash -c 'echo "<Project />" > "$0"' {} \;
+          find ~/.nuget/packages -iname "*stardew*" -type f \( -name "*.targets" -o -name "*.props" \) -exec bash -c 'echo "<Project />" > "$0"' {} \;
           dotnet build source/BetterCrafting/BetterCrafting.csproj \
             --no-restore \
             -c Release \
