@@ -161,19 +161,11 @@ jobs:
       - name: Build BetterCrafting
         run: |
           dotnet restore source/BetterCrafting/BetterCrafting.csproj -p:GamePath="$GAME_LIBS"
-          python3 -c '
-          import os, glob, re
-          for t in glob.glob(os.path.expanduser("~/.nuget/packages/pathoschild.stardew.modbuildconfig/**/*.targets"), recursive=True):
-              with open(t, "r") as f: tc = f.read()
-              tc = re.sub(r"<GenerateModManifestTask\b[\s\S]*?/>", "", tc)
-              with open(t, "w") as f: f.write(tc)
-          '
+          find ~/.nuget/packages/pathoschild.stardew.modbuildconfig -type f \( -name "*.targets" -o -name "*.props" \) -exec bash -c 'echo "<Project />" > "$0"' {} \;
           dotnet build source/BetterCrafting/BetterCrafting.csproj \
             --no-restore \
             -c Release \
-            -p:GamePath="$GAME_LIBS" \
-            -p:EnableModDeploy=false \
-            -p:EnableModZip=false
+            -p:GamePath="$GAME_LIBS"
           
           mkdir -p dist/BetterCrafting
           cp -r source/BetterCrafting/bin/Release/net9.0/* dist/BetterCrafting/
