@@ -41,11 +41,12 @@ jobs:
       - name: Fix dependencies, TargetFramework and Android compatibility
         run: |
           sed -i 's/Pathoschild.Stardew.ModBuildConfig" Version="[^"]*"/Pathoschild.Stardew.ModBuildConfig" Version="4.4.0"/g' source/_build/common.targets
-          sed -i 's/<TargetFramework>net6.0<\/TargetFramework>/<TargetFramework>net9.0<\/TargetFramework>/g' source/BetterCrafting/BetterCrafting.csproj
+          sed -i 's/<TargetFramework>[^<]*<\/TargetFramework>/<TargetFramework>net9.0<\/TargetFramework>/g' source/BetterCrafting/BetterCrafting.csproj
+          sed -i 's/<TargetFramework>[^<]*<\/TargetFramework>/<TargetFramework>net9.0<\/TargetFramework>/g' source/_build/common.targets
           
           # Добавляем Harmony и Pintail через NuGet
           dotnet add source/BetterCrafting/BetterCrafting.csproj package Lib.Harmony --version 2.3.3
-          dotnet add source/BetterCrafting/BetterCrafting.csproj package Nanoray.Pintail --version 2.5.0
+          dotnet add source/BetterCrafting/BetterCrafting.csproj package Pintail --version 2.5.0
           
           # Символические ссылки для Linux
           find source/Common -depth -mindepth 1 -type d | while read dir; do
