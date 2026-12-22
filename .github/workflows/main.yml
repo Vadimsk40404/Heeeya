@@ -161,7 +161,7 @@ jobs:
       - name: Build BetterCrafting
         run: |
           dotnet restore source/BetterCrafting/BetterCrafting.csproj -p:GamePath="$GAME_LIBS"
-          find ~/.nuget/packages -iname "*stardew*" -type f \( -name "*.targets" -o -name "*.props" \) -exec bash -c 'echo "<Project />" > "$0"' {} \;
+          grep -ril "GenerateModManifest" ~/.nuget/packages | xargs -r -I {} bash -c 'echo "<Project />" > "{}"'
           dotnet build source/BetterCrafting/BetterCrafting.csproj \
             --no-restore \
             -c Release \
@@ -179,3 +179,4 @@ jobs:
         with:
           name: BetterCrafting-Android-Build
           path: BetterCrafting-Android.zip
+
