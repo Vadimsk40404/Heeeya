@@ -49,7 +49,6 @@ jobs:
           dotnet add source/BetterCrafting/BetterCrafting.csproj package Newtonsoft.Json --version 13.0.3
           dotnet add source/BetterCrafting/BetterCrafting.csproj package Krafs.Publicizer --version 2.2.1
           
-          # Точечное публицирование только поля _materialContainers
           python3 -c '
           csproj = "source/BetterCrafting/BetterCrafting.csproj"
           with open(csproj, "r") as f: c = f.read()
@@ -81,7 +80,7 @@ jobs:
           if os.path.exists(ign):
               with open(ign, "w") as f: f.write("// Handled by Krafs.Publicizer\n")
 
-          # 1. BetterCraftingPage.cs: TransferredItemSprite, SetPosition и строки 452/460 (cooking = ...)
+          # 1. BetterCraftingPage.cs
           p1 = "source/BetterCrafting/Menus/BetterCraftingPage.cs"
           with open(p1, "r") as f: lines = f.readlines()
           for i, line in enumerate(lines):
@@ -116,7 +115,7 @@ jobs:
               s = s[:idx+1] + "\n    public int hoverAmount = 0;\n" + s[idx+1:]
               with open(p3, "w") as f: f.write(s)
 
-          # 4. ModEntry.cs: trashCan и возврат строки в GetInputLabel (строка 1504)
+          # 4. ModEntry.cs
           p4 = "source/BetterCrafting/ModEntry.cs"
           with open(p4, "r") as f: lines = f.readlines()
           for i, line in enumerate(lines):
@@ -126,12 +125,14 @@ jobs:
                   lines[i] = "return string.Empty;\n"
           with open(p4, "w") as f: f.writelines(lines)
 
-          # 5. InventoryHelper.cs: farmerRoots на Android (используем Netcode.NetRoot и без дублирования скобок)
+          # 5. InventoryHelper.cs: корректно заменяем строку с farmerRoots
           p5 = "source/Common/InventoryHelper.cs"
           if os.path.exists(p5):
-              with open(p5, "r") as f: s = f.read()
-              s = re.sub(r"[a-zA-Z0-9_\.]+\.farmerRoots", "new System.Collections.Generic.Dictionary<long, Netcode.NetRoot<StardewValley.Farmer>>()", s)
-              with open(p5, "w") as f: f.write(s)
+              with open(p5, "r") as f: lines = f.readlines()
+              for i, line in enumerate(lines):
+                  if "farmerRoots" in line:
+                      lines[i] = re.sub(r"[a-zA-Z0-9_\.\?]+farmerRoots", "new System.Collections.Generic.Dictionary<long, Netcode.NetRoot<StardewValley.Farmer>>()", line)
+              with open(p5, "w") as f: f.writelines(lines)
 
           # 6. Оставшиеся обращения к .cooking
           for path in glob.glob("source/**/*.cs", recursive=True):
@@ -156,4 +157,3 @@ jobs:
         with:
           name: BetterCrafting-Android-Build
           path: source/BetterCrafting/bin/Release/**/*.zip
-
