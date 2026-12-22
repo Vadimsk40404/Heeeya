@@ -41,6 +41,7 @@ jobs:
       - name: Fix dependencies, Publicizer and Android compatibility
         run: |
           sed -i 's/<PackageReference Include="Pathoschild.Stardew.ModBuildConfig"[^\/]*\/>/<!-- Removed ModBuildConfig -->/g' source/_build/common.targets
+          sed -i 's/<PackageReference Include="Pathoschild.Stardew.ModBuildConfig"[^\/]*\/>/<!-- Removed ModBuildConfig -->/g' source/BetterCrafting/BetterCrafting.csproj
           sed -i 's/<TargetFramework>[^<]*<\/TargetFramework>/<TargetFramework>net9.0<\/TargetFramework>/g' source/BetterCrafting/BetterCrafting.csproj
           sed -i 's/<TargetFramework>[^<]*<\/TargetFramework>/<TargetFramework>net9.0<\/TargetFramework>/g' source/_build/common.targets
           
