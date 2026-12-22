@@ -116,25 +116,24 @@ jobs:
               s = s[:idx+1] + "\n    public int hoverAmount = 0;\n" + s[idx+1:]
               with open(p3, "w") as f: f.write(s)
 
-          # 4. ModEntry.cs: trashCan и строка 1504
+          # 4. ModEntry.cs: trashCan и возврат строки в GetInputLabel (строка 1504)
           p4 = "source/BetterCrafting/ModEntry.cs"
           with open(p4, "r") as f: lines = f.readlines()
           for i, line in enumerate(lines):
               if ".trashCan" in line:
                   lines[i] = "// " + line
               if i == 1503:
-                  print("LINE 1504:", line)
-                  lines[i] = "// " + line
+                  lines[i] = "return string.Empty;\n"
           with open(p4, "w") as f: f.writelines(lines)
 
-          # 5. InventoryHelper.cs: farmerRoots на Android
+          # 5. InventoryHelper.cs: farmerRoots на Android (используем Netcode.NetRoot и без дублирования скобок)
           p5 = "source/Common/InventoryHelper.cs"
           if os.path.exists(p5):
               with open(p5, "r") as f: s = f.read()
-              s = re.sub(r"[a-zA-Z0-9_\.]+\.farmerRoots", "new System.Collections.Generic.Dictionary<long, StardewValley.Network.NetRoot<StardewValley.Farmer>>()", s)
+              s = re.sub(r"[a-zA-Z0-9_\.]+\.farmerRoots", "new System.Collections.Generic.Dictionary<long, Netcode.NetRoot<StardewValley.Farmer>>()", s)
               with open(p5, "w") as f: f.write(s)
 
-          # 6. Оставшиеся обращения к .cooking (включая __instance.cooking)
+          # 6. Оставшиеся обращения к .cooking
           for path in glob.glob("source/**/*.cs", recursive=True):
               with open(path, "r") as f: content = f.read()
               orig = content
@@ -157,3 +156,4 @@ jobs:
         with:
           name: BetterCrafting-Android-Build
           path: source/BetterCrafting/bin/Release/**/*.zip
+
