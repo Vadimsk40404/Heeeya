@@ -1,7 +1,7 @@
 name: Build Better Crafting (Android)
 
 on:
-  workflow_dispatch: # Запуск вручную по кнопке
+  workflow_dispatch:
 
 jobs:
   build:
@@ -12,8 +12,10 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Clone BetterCrafting source
-        run: |
-          git clone --depth 1 https://github.com source
+        uses: actions/checkout@v4
+        with:
+          repository: KhloeLeclair/StardewMods
+          path: source
 
       - name: Setup .NET 6
         uses: actions/setup-dotnet@v4
