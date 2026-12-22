@@ -11,23 +11,14 @@ jobs:
       - name: Checkout my repo
         uses: actions/checkout@v4
 
-      - name: Extract Android DLLs and fetch SMAPI libs
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Extract Android DLLs
         run: |
           mkdir -p libs_temp
           unzip -q dll.zip -d libs_temp
           DLL_DIR=$(dirname $(find libs_temp -name "StardewValley.dll" | head -n 1))
           FULL_DIR="$GITHUB_WORKSPACE/$DLL_DIR"
           cp "$FULL_DIR/StardewValley.dll" "$FULL_DIR/Stardew Valley.dll"
-          
-          # Скачиваем официальный релиз SMAPI 4.1.10 через встроенный GitHub CLI (без длинных URL)
-          gh release download 4.1.10 --repo Pathoschild/SMAPI --pattern "*for-developers.zip" -O smapi.zip
-          unzip -q smapi.zip -d smapi_temp
           mkdir -p "$FULL_DIR/smapi-internal"
-          find smapi_temp -name "*.dll" -exec cp -n {} "$FULL_DIR/" \;
-          find smapi_temp -name "*.dll" -exec cp -n {} "$FULL_DIR/smapi-internal/" \;
-          
           echo "GAME_LIBS=$FULL_DIR" >> $GITHUB_ENV
 
       - name: Clone BetterCrafting source
@@ -42,9 +33,15 @@ jobs:
         with:
           dotnet-version: '6.0.x'
 
-      - name: Fix ModBuildConfig and Linux symlinks
+      - name: Fix ModBuildConfig, Harmony and Linux symlinks
         run: |
           sed -i 's/Pathoschild.Stardew.ModBuildConfig" Version="[^"]*"/Pathoschild.Stardew.ModBuildConfig" Version="4.4.0"/g' source/_build/common.targets
+          # Добавляем Harmony через NuGet, чтобы не искать 0Harmony.dll вручную
+          dotnet add source/BetterCrafting/BetterCrafting.csproj package Lib.Harmony --version 2.2.2
+          # Копируем SMAPI.Toolkit.dll и xTile.dll из кэша NuGet пакета ModBuildConfig в папку игры
+          find ~/.nuget/packages/pathoschild.stardew.modbuildconfig -name "*.dll" -exec cp -n {} "$GAME_LIBS/" \;
+          find ~/.nuget/packages/pathoschild.stardew.modbuildconfig -name "*.dll" -exec cp -n {} "$GAME_LIBS/smapi-internal/" \;
+          
           find source/Common -depth -mindepth 1 -type d | while read dir; do
             base=$(basename "$dir")
             lower=$(echo "$base" | tr '[:upper:]' '[:lower:]')
