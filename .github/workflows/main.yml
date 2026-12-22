@@ -1,0 +1,37 @@
+name: Build Better Crafting (Android)
+
+on:
+  workflow_dispatch: # Запуск вручную по кнопке
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout my repo
+        uses: actions/checkout@v4
+
+      - name: Clone BetterCrafting source
+        run: |
+          git clone --depth 1 https://github.com source
+
+      - name: Setup .NET 6
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '6.0.x'
+
+      - name: Restore dependencies
+        run: dotnet restore source/BetterCrafting/BetterCrafting.csproj
+
+      - name: Build BetterCrafting
+        run: |
+          dotnet build source/BetterCrafting/BetterCrafting.csproj \
+            -c Release \
+            -p:EnableModDeploy=false \
+            -p:EnableModZip=true
+
+      - name: Upload Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: BetterCrafting-Android-Build
+          path: source/BetterCrafting/bin/Release/**/*.zip
