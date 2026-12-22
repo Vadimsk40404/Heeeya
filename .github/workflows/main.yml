@@ -11,6 +11,14 @@ jobs:
       - name: Checkout my repo
         uses: actions/checkout@v4
 
+      - name: Extract Android DLLs
+        run: |
+          mkdir -p libs_temp
+          unzip -q dll.zip -d libs_temp
+          # Находим папку, где лежит StardewValley.dll
+          DLL_DIR=$(dirname $(find libs_temp -name "StardewValley.dll" | head -n 1))
+          echo "GAME_LIBS=$GITHUB_WORKSPACE/$DLL_DIR" >> $GITHUB_ENV
+
       - name: Clone BetterCrafting source
         uses: actions/checkout@v4
         with:
@@ -29,6 +37,7 @@ jobs:
         run: |
           dotnet build source/BetterCrafting/BetterCrafting.csproj \
             -c Release \
+            -p:GamePath="$GAME_LIBS" \
             -p:EnableModDeploy=false \
             -p:EnableModZip=true
 
