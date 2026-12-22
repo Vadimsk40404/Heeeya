@@ -125,13 +125,14 @@ jobs:
                   lines[i] = "return string.Empty;\n"
           with open(p4, "w") as f: f.writelines(lines)
 
-          # 5. InventoryHelper.cs: корректно заменяем строку с farmerRoots
+          # 5. InventoryHelper.cs: оборачиваем new Dictionary в скобки (new ...)
           p5 = "source/Common/InventoryHelper.cs"
           if os.path.exists(p5):
               with open(p5, "r") as f: lines = f.readlines()
               for i, line in enumerate(lines):
                   if "farmerRoots" in line:
-                      lines[i] = re.sub(r"[a-zA-Z0-9_\.\?]+farmerRoots", "new System.Collections.Generic.Dictionary<long, Netcode.NetRoot<StardewValley.Farmer>>()", line)
+                      print("LINE 776:", line)
+                      lines[i] = re.sub(r"[a-zA-Z0-9_\.\?]+farmerRoots", "(new System.Collections.Generic.Dictionary<long, Netcode.NetRoot<StardewValley.Farmer>>())", line)
               with open(p5, "w") as f: f.writelines(lines)
 
           # 6. Оставшиеся обращения к .cooking
